@@ -34,7 +34,10 @@ APKs land in `build/app/outputs/flutter-apk/` (`app-arm64-v8a-release.apk` for m
 - Its SHA-1 goes into the Android OAuth client (docs/GOOGLE.md).
 
 ## Flutter
-The SDK lives in `D:\DevTools\flutter` (3.50.2 stable since 2026-12-09, on the user `Path`).
+The SDK lives in `D:\DevTools\flutter` (3.50.2 stable since 2026-12-09, on the user `Path`). For APKs: JDK Temurin 21
+in `D:\DevTools\jdk-21` (`JAVA_HOME`) and the Android SDK in `D:\DevTools\android-sdk` (`ANDROID_HOME`; platform 36,
+build-tools 36.0.0, NDK 28.2.13676358, licences accepted by the owner on 2026-12-09); `flutter config` points at both.
+The new command-line tools take package paths with `/` (`sdkmanager "platforms/android-36"`), not `;`.
 
 ## Checks before a commit
 ```powershell

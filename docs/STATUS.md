@@ -74,8 +74,12 @@ only, no APK).
 - adb over Wi-Fi (wireless debugging) finds the phone only when adb runs outside Claude's sandbox; inside it the mDNS
   list stays empty.
 - Build numbers must keep growing: 30000000 + minutes since 2026-01-01 UTC, and never below the last one sent
-  (30458606 on 2026-11-15).
+  (30458606 on 2026-11-15, 30493374 on 2026-12-09).
 - `google_sign_in` 7.x gives no refresh token: always get the token through `GoogleCalendar._authorize` before an API call.
 - Builds are signed with the app's own key outside the repo (docs/WORKFLOW.md, details in the git-ignored
   docs/LOCAL.md); its SHA-1 is in the Android OAuth client.
+- Kotlin's incremental compiler fails when plugin sources (pub cache) and the project are on different drives
+  ("this and base files have different roots", then "Could not close incremental caches"): the pub cache is in
+  `D:\DevTools\pub-cache` (`PUB_CACHE`). After such a failure run `android\gradlew --stop` and `flutter clean`.
+- Flutter 3.50 needs AGP 9.1.1 or newer (9.3.1 soon) and asks for Kotlin 2.4.20 soon (warnings only for now).
 - ARB files: append keys as text; re-dumping them with a JSON tool reformats the whole file.
