@@ -1,6 +1,6 @@
 # Status
 
-**Version:** `2026.12.09` on `main` (merged 2026-12-09, owner; no tag or GitHub Release yet). Previous release:
+**Version:** `2026.12.09` on `main` (merged 2026-12-09, owner; tag `2026.12.09` and GitHub Release, source code only). Previous release:
 `2026.11.15` (tag, source code only, no APK). Work continues on `dev`; the next change bumps it to `-dev` again.
 
 ## Latest (2026-12-09)
