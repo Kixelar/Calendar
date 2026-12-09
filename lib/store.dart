@@ -584,7 +584,9 @@ class Store extends ChangeNotifier {
   /// yet (a year never opened: all of them). Keeping cached years current is [_sync]'s job.
   Future<void> _load(int year) async {
     if (!_loading.add(year)) return;
-    // Read asynchronously: on() runs during build, so nothing here may notify before the first await.
+    // on() runs during build, so nothing here may notify before an await. Without Google there was none for any year
+    // but the current one (e.g. the January days at the end of a December grid).
+    await Future<void>.value();
     final cached = signedIn ? _yearOf(await _readAsync('events_$year')) : null;
     if (cached != null) {
       _days[year] = indexByDay(_visible([...cached.evs, ..._localYear(year)]), year);
