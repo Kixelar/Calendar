@@ -6,9 +6,9 @@ import 'package:timezone/timezone.dart' as tz;
 /// iCalendar (.ics) files for 04.2 / 05.5 import and export. Times with a TZID use the timezone database
 /// (initialised by notify.dart); an unknown zone (e.g. Outlook's Windows names) falls back to [local].
 
-/// VEVENTs of [text] as Google events ready for `events.import`. Cancelled events and changed occurrences of a
-/// series (RECURRENCE-ID) are left out.
-/// shortcut: changed occurrences are skipped; import them with originalStartTime if people miss them.
+/// VEVENTs of [text] as Google events ready for `events.import`. Cancelled events are left out. A changed occurrence
+/// of a series (RECURRENCE-ID) keeps its series' iCalUID and gets [gcal.Event.originalStartTime]; these come after all
+/// series, so a series is always imported before its changes.
 List<gcal.Event> parseIcs(String text, {required String local}) {
   final lines = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replaceAll(RegExp(r'\n[ \t]'), '').split('\n');
   final out = <gcal.Event>[];
@@ -40,8 +40,12 @@ List<gcal.Event> parseIcs(String text, {required String local}) {
       ev.add((name, params, value));
     }
   }
-  return out;
+  return [...out.where((e) => e.originalStartTime == null), ...out.where((e) => e.originalStartTime != null)];
 }
+
+/// Key of an event within a file: its UID, plus the original start for a changed occurrence (which shares the UID).
+String icsKey(gcal.Event e) =>
+    e.originalStartTime == null ? e.iCalUID! : '${e.iCalUID}|${(e.originalStartTime!.dateTime ?? e.originalStartTime!.date)!.millisecondsSinceEpoch}';
 
 // First colon outside a quoted parameter value.
 int _colon(String line) {
@@ -55,7 +59,10 @@ int _colon(String line) {
 
 gcal.Event? _event(List<(String, Map<String, String>, String)> props, String local) {
   String? get(String n) => props.where((p) => p.$1 == n).firstOrNull?.$3;
-  if (get('RECURRENCE-ID') != null || get('STATUS')?.toUpperCase() == 'CANCELLED') return null;
+  if (get('STATUS')?.toUpperCase() == 'CANCELLED') return null;
+  final recId = props.where((p) => p.$1 == 'RECURRENCE-ID').firstOrNull;
+  final original = recId == null ? null : _time(recId.$3, recId.$2, local);
+  if (recId != null && (original == null || get('UID') == null)) return null; // a change of an unknown occurrence
   final dtStart = props.where((p) => p.$1 == 'DTSTART').firstOrNull;
   if (dtStart == null) return null;
   final start = _time(dtStart.$3, dtStart.$2, local);
@@ -76,10 +83,12 @@ gcal.Event? _event(List<(String, Map<String, String>, String)> props, String loc
     description: get('DESCRIPTION') == null ? null : _unescape(get('DESCRIPTION')!),
     start: start,
     end: end,
+    originalStartTime: original,
     recurrence: [
-      for (final p in props)
-        if (const {'RRULE', 'EXRULE', 'RDATE', 'EXDATE'}.contains(p.$1))
-          '${p.$1}${[for (final e in p.$2.entries) ';${e.key}=${e.value}'].join()}:${p.$3}',
+      if (original == null)
+        for (final p in props)
+          if (const {'RRULE', 'EXRULE', 'RDATE', 'EXDATE'}.contains(p.$1))
+            '${p.$1}${[for (final e in p.$2.entries) ';${e.key}=${e.value}'].join()}:${p.$3}',
     ],
   );
 }

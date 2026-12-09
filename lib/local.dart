@@ -198,26 +198,44 @@ class LocalCalendar {
   /// RRULE / EXDATE lines of a series, for the repeat text and the edit screen.
   List<String> recurrence(String calId, String seriesId) => _find(calId, seriesId)?.recurrence ?? const [];
 
-  /// Adds or replaces (same iCalUID) an event from an .ics file.
-  void importEvent(String calId, gcal.Event e) {
+  /// Adds or replaces (same iCalUID) an event from an .ics file; a changed occurrence goes to its series, if present.
+  void importEvent(String calId, gcal.Event e, {bool save = true}) {
     final list = _events[calId] ??= [];
-    final i = list.indexWhere((x) => e.iCalUID != null && x.iCalUID == e.iCalUID);
-    final ev = gcal.Event.fromJson(jsonDecode(jsonEncode(e)) as Map<String, dynamic>) // toJson keeps nested objects
-      ..id = i < 0 ? _id() : list[i].id
-      ..attendees = null;
-    if (i < 0) {
+    final ev = gcal.Event.fromJson(jsonDecode(jsonEncode(e)) as Map<String, dynamic>)..attendees = null; // toJson keeps nested objects
+    if (e.originalStartTime case final o?) {
+      final series = list.where((x) => x.recurringEventId == null && e.iCalUID != null && x.iCalUID == e.iCalUID).firstOrNull;
+      if (series == null) return;
+      ev
+        ..id = '${series.id}_${_startOf(o).millisecondsSinceEpoch}'
+        ..recurringEventId = series.id;
+      list.removeWhere((x) => x.id == ev.id);
       list.add(ev);
     } else {
-      list[i] = ev;
+      final i = list.indexWhere((x) => x.recurringEventId == null && e.iCalUID != null && x.iCalUID == e.iCalUID);
+      ev.id = i < 0 ? _id() : list[i].id;
+      i < 0 ? list.add(ev) : list[i] = ev;
+    }
+    if (save) _save();
+  }
+
+  /// Many [importEvent]s with one write at the end (a big file would otherwise rewrite the whole file per event).
+  void importEvents(String calId, List<gcal.Event> evs) {
+    for (final e in evs) {
+      importEvent(calId, e, save: false);
     }
     _save();
   }
 
   /// Puts [evs] (a subscribed file, holidays) in place of everything [calId] had.
   void replaceEvents(String calId, List<gcal.Event> evs) {
-    _events[calId] = [
-      for (final e in evs) gcal.Event.fromJson(jsonDecode(jsonEncode(e)) as Map<String, dynamic>)..id = e.iCalUID ?? _id(),
-    ];
+    _events[calId] = [];
+    for (final e in evs) {
+      if (e.originalStartTime == null) {
+        _events[calId]!.add(gcal.Event.fromJson(jsonDecode(jsonEncode(e)) as Map<String, dynamic>)..id = e.iCalUID ?? _id());
+      } else {
+        importEvent(calId, e, save: false);
+      }
+    }
     _save();
   }
 

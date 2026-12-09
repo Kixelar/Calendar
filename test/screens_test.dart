@@ -306,7 +306,20 @@ void main() {
         'BEGIN:VEVENT\r\nUID:c@x\r\nDTSTART:20261031T090000Z\r\nDURATION:PT1H30M\r\nSUMMARY:Call\r\nEND:VEVENT\r\n'
         'BEGIN:VEVENT\r\nUID:a@x\r\nRECURRENCE-ID;TZID=Europe/Warsaw:20261113T140000\r\nDTSTART;TZID=Europe/Warsaw:20261113T160000\r\nSUMMARY:Moved\r\nEND:VEVENT\r\n'
         'BEGIN:VEVENT\r\nUID:d@x\r\nSTATUS:CANCELLED\r\nDTSTART:20261031T090000Z\r\nSUMMARY:Gone\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
-    final evs = parseIcs(file, local: 'Europe/Warsaw');
+    final all = parseIcs(file, local: 'Europe/Warsaw');
+    // The changed occurrence comes last, with its series' UID and the start it replaces.
+    expect(all.map((e) => e.summary), ['Demo, sprint', 'Wszystkich Świętych', 'Call', 'Moved']);
+    expect([all.last.iCalUID, all.last.originalStartTime!.dateTime!.toUtc(), all.last.recurrence], ['a@x', DateTime.utc(2026, 11, 13, 13), isEmpty]);
+    expect(icsKey(all.last), 'a@x|${DateTime.utc(2026, 11, 13, 13).millisecondsSinceEpoch}');
+    // On the phone the change replaces that occurrence of the series.
+    final tmp = Directory.systemTemp.createTempSync('cal');
+    final lc = LocalCalendar(File('${tmp.path}/local.json'));
+    final cid = lc.createCalendar('X');
+    lc.importEvents(cid, all);
+    final week = lc.events([Cal(cid, 'X', shared: false, holiday: false, shape: Shape.dot, on: true)], DateTime(2026, 11, 12), DateTime(2026, 11, 15));
+    expect(week.map((e) => (e.title, e.start.toUtc())), [('Moved', DateTime.utc(2026, 11, 13, 15))]);
+    tmp.deleteSync(recursive: true);
+    final evs = all.take(3).toList();
     expect(evs.map((e) => e.summary), ['Demo, sprint', 'Wszystkich Świętych', 'Call']);
     final demo = evs.first;
     expect(demo.iCalUID, 'a@x');

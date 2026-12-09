@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -703,16 +704,22 @@ class Store extends ChangeNotifier {
   /// Adds [evs] to [calId] one by one; [progress] gets how many are done. Returns how many failed.
   Future<int> importIcs(List<gcal.Event> evs, String calId, void Function(int) progress) async {
     var failed = 0;
+    if (isLocal(calId)) {
+      local.importEvents(calId, evs); // instant, one write
+      progress(evs.length);
+      _days.clear();
+      notifyListeners();
+      return 0;
+    }
     for (final (i, e) in evs.indexed) {
       try {
-        isLocal(calId) ? local.importEvent(calId, e) : await g.importEvent(calId, e);
+        await g.importEvent(calId, e);
       } catch (_) {
         failed++;
       }
       progress(i + 1);
     }
-    isLocal(calId) ? _days.clear() : await _afterWrite({calId});
-    notifyListeners();
+    await _afterWrite({calId});
     return failed;
   }
 
@@ -855,8 +862,12 @@ class Store extends ChangeNotifier {
     }
     // Only events that changed since the last copy are sent (UID -> hash of the event), 8 at a time.
     final sent = {...?(jsonDecode(_p.getString('subEv.$id') ?? '{}') as Map?)?.cast<String, String>()};
-    final now = {for (final e in evs) e.iCalUID!: '${fnv(jsonEncode(e))}'};
-    await _each([for (final e in evs) if (sent[e.iCalUID] != now[e.iCalUID]) e], (e) => _retry(() => g.importEvent(id, e)));
+    final now = {for (final e in evs) icsKey(e): '${fnv(jsonEncode(e))}'};
+    final todo = [for (final e in evs) if (sent[icsKey(e)] != now[icsKey(e)]) e];
+    // Series before their changed occurrences: Google needs the series to exist first.
+    for (final changes in [false, true]) {
+      await _each([for (final e in todo) if ((e.originalStartTime != null) == changes) e], (e) => _retry(() => g.importEvent(id, e)));
+    }
     final gone = sent.keys.where((u) => !now.containsKey(u)).toSet();
     if (gone.isNotEmpty) {
       final drop = [for (final e in await g.allEvents(id)) if (e.recurringEventId == null && gone.contains(e.iCalUID)) e.id!];
@@ -897,7 +908,15 @@ class Store extends ChangeNotifier {
     try {
       final res = await (await client.getUrl(Uri.parse(url))).close().timeout(const Duration(seconds: 60));
       if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}', uri: Uri.parse(url));
-      return await res.transform(const Utf8Decoder(allowMalformed: true)).join();
+      // A calendar file is rarely over a few MB; a wrong address must not fill the phone's memory.
+      const max = 20 << 20;
+      if (res.contentLength > max) throw HttpException('file over 20 MB', uri: Uri.parse(url));
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in res) {
+        bytes.add(chunk);
+        if (bytes.length > max) throw HttpException('file over 20 MB', uri: Uri.parse(url));
+      }
+      return utf8.decode(bytes.takeBytes(), allowMalformed: true);
     } finally {
       client.close();
     }
