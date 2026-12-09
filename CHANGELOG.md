@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026.12.09-dev
+### Added
+- Animations throughout the app: screens slide in, views slide between periods and zoom between year, month, week and
+  day, the big dot numbers flip in, lists and the year's months come in one after another, buttons and tabs spring
+  when pressed, today and "now" pulse, and a dot wave shows loading. All of it stops with Android's "Remove animations".
+- .ics files bring changed occurrences of repeating events (RECURRENCE-ID); they were skipped before.
+- Data and privacy reminds you to export calendars kept on the phone, which are deleted with the app.
+### Changed
+- The reminder button reads "Remind in 5 min" ("Przypomnij za 5 min") in every language.
+- Importing an .ics into a phone calendar writes its file once instead of once per event (big files import quickly).
+- Address subscriptions stop downloading at 20 MB.
+### Fixed
+- A failed fetch during sync could hide changes made elsewhere until the calendar was switched off and on.
+- Calendars kept on the phone could be lost if the app was killed while saving.
+- Without a Google account reminders stopped after a week unless the app was opened: the background job now runs
+  for phone calendars too.
+- Opening the app (or any sync) cancelled a snoozed reminder.
+- In late December widgets and reminders did not reach January events.
+- Repeating events that started more than ~13 years ago (daily) did not show; long series are faster.
+- Your own edits in a shared calendar were announced as changes by others.
+- The background job synced with Google twice per run.
+- All-day reminders and the daily summary came an hour off on daylight saving days.
+- "Disconnect Google" (keeping phone calendars) froze address subscriptions on the phone and reset their markers.
+- Without a Google account, the month grid in December could fail to draw the January days.
+
 ## 2026.11.15 (first release)
 ### Changed
 - Much lighter syncing with Google: the app asks Google what changed since last time (sync tokens) and fetches again

@@ -51,6 +51,13 @@ Screen numbers refer to docs/design/mockup.html; the month, week and day views f
 - [x] `fields` on event lists (smaller answers); calendar list at most every 6 h on automatic refreshes
 - [ ] Measure start time and scrolling on the phone (profile build in the owner's terminal; Gradle fails from Claude)
 
+## Review and motion (owner, 2026-12-09)
+- [x] The ten code review fixes, snooze renamed, export hint, changed occurrences in .ics, 20 MB download cap
+- [x] Animations in the app (lib/motion.dart)
+- [ ] Check the animations on the phone (smoothness, nothing too slow or busy) and the snooze after opening the app
+- [ ] Maybe: widgets cross-fade when they redraw (ViewFlipper in RemoteViews), only if the owner wants it after seeing the app
+- [ ] README version badge to the release version at the next merge into `main` (still `2026.11.08-dev`)
+
 ## At the end
 - [ ] Terms and privacy policy texts, support address; then 05.6 contact rows, 05.8 terms rows, welcome screen caption
 - [ ] First release: merge `dev` into `main`, tag, GitHub Release (only when the owner says so)

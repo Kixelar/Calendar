@@ -10,6 +10,8 @@
   (shown to people as `2026.11.05`). Example: `2026.10.30-dev+30435889`. The part after `+` is the Android `versionCode` = **30 000 000 + minutes since 2026-01-01 UTC**, so it always grows
   (Android refuses to install a lower one). Compute it at build time and pass `--build-number=<code>`.
 - Record each version in `CHANGELOG.md` and `docs/STATUS.md`.
+- The README's version badge shows the last **official** version (no `-dev`): change it in the same commit that merges
+  `dev` into `main` for a release, never on `dev`.
 
 ## Commits
 Conventional Commits in English (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`, `test:`), one logical change each.
@@ -30,6 +32,9 @@ APKs land in `build/app/outputs/flutter-apk/` (`app-arm64-v8a-release.apk` for m
 - `android/key.properties` (git-ignored) points Gradle at it: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
   Debug and release builds both use it, so one SHA-1 is registered with Google. Without the file Gradle uses the debug key.
 - Its SHA-1 goes into the Android OAuth client (docs/GOOGLE.md).
+
+## Flutter
+The SDK lives in `D:\DevTools\flutter` (3.50.2 stable since 2026-12-09, on the user `Path`).
 
 ## Checks before a commit
 ```powershell

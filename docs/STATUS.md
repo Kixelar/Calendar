@@ -1,6 +1,20 @@
 # Status
 
-**Version:** `2026.11.15`, first release on `main` (tag `2026.11.15`, source code only, no APK). Work continues on `dev`.
+**Version:** `2026.12.9-dev` on `dev` (shown as `2026.12.09`). Last release: `2026.11.15` on `main` (tag, source code
+only, no APK).
+
+## Latest (2026-12-09)
+- Code review: ten fixes (sync tokens saved after a successful fetch, crash-safe writes of `local.json` and the cache,
+  background job also without Google, snoozed reminders survive, next year loaded in December, old daily series, own
+  edits not reported as others' changes, one sync per background run, wall-time reminders on DST days, phone
+  subscriptions kept on "Disconnect Google"), plus a December-only redraw-during-build bug without Google.
+- "Remind in 5 min" instead of "Snooze 5 min"; hint to export phone calendars; .ics changed occurrences imported;
+  subscription downloads capped at 20 MB.
+- Animations everywhere (lib/motion.dart). Rendered frames looked right; **not yet seen on a phone**.
+- Flutter 3.50.2 installed in `D:\DevTools\flutter` on this computer; three screen tests had a hard-coded Flutter path.
+- Git remote moved to `https://github.com/Kixelar/Calendar.git` (GitHub renamed the repo's case).
+- Owner checks: build the APK, look at the animations (speed, smoothness), snooze a reminder and open the app within
+  5 min (it must still come), a phone-only calendar's reminders after a week without opening the app.
 
 ## Done (all mockup screens that the Google Calendar API supports)
 - 01 onboarding: language, welcome, connect Google, choose calendars, sync progress (step bars on each panel).

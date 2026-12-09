@@ -70,7 +70,7 @@
   Without Google (2026-11-08): holidays come from `holidayUrl` (Google's public basic.ics) into a phone calendar whose
   id is "local:" + Google's holiday id (so `holidayCode` still works); address subscriptions into a phone calendar
   listed in `subs`. Both are copied whole on each change (`LocalCalendar.replaceEvents`) and refreshed hourly when the
-  app opens (no background job without an account).
+  app opens (since 2026-12-09 also by the background job, which now runs without an account).
 - **Languages** (owner, 2026-11-08): pl, en, de, es, fr, it, pt, nl (Latin script, simple to translate without a check;
   other scripts would need fonts). Setting `language` ("system" or a code) drives `MaterialApp.locale`, notifications,
   widgets and Google holiday names (`appLang` in notify.dart). Android resources (launcher, widget and Glyph toy names)
@@ -82,3 +82,11 @@
   with git-filter-repo: those files, `config.json`, the signing key's fingerprints and paths are gone from every
   commit, and the author e-mail is GitHub's noreply address (also set as this repo's `user.email`). A bundle of the
   old history is kept outside the repo. The repo stays private until the owner switches it.
+- **Code review fixes** (owner, 2026-12-09: "fix everything"): all ten findings of the review (sync tokens, atomic
+  writes, background job without Google, snooze kept, next year in December, old series, own edits, one sync per
+  background run, wall-time reminders, subscriptions kept on disconnect). Snooze button renamed to "Remind in 5 min"
+  ("Przypomnij za 5 min"). Phone calendars: a hint under "Export all" instead of Android Auto Backup (owner's choice).
+- **Animations** (owner, 2026-12-09): the full package (lib/motion.dart, docs/ARCHITECTURE.md "Motion"). Home screen
+  widgets stay still: RemoteViews can only swap bitmaps; a cross-fade via ViewFlipper would need checking on a phone.
+- **README version badge** (owner, 2026-12-09): it shows the last official release only and is changed when `dev` is
+  merged into `main`. It still says `2026.11.08-dev`; left as is for now, fixed at the next release.

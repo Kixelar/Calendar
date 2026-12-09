@@ -22,7 +22,9 @@ lib/
   screens/settings.dart    05.1 settings, 05.2 appearance, 05.4 accounts, 05.5 data, 05.6/05.7 help (texts in lib/help.dart), 05.8 about
   screens/notifications.dart  05.3 notification settings and the Glyph section (only on phones with Glyph lights)
   notify.dart              07.3 notifications: plan() (pure, tested) + Notifier (flutter_local_notifications)
-  ics.dart                 .ics import (parseIcs → Google events) and export (writeIcs, TZID times, folded lines); tested
+  ics.dart                 .ics import (parseIcs → Google events; changed occurrences with RECURRENCE-ID come last, with
+                           originalStartTime) and export (writeIcs, TZID times, folded lines); tested
+  motion.dart              animations shared by all screens (see Motion below)
   screens/lock.dart        05.5 app lock: Lock wraps the whole app (MaterialApp.builder), askDeviceAuth (local_auth)
   view.dart                `Look`: 05.2 view settings as globals for widgets without a Store (time format, fonts, week layout)
   screens/event.dart       03.1 event details, 03.2 new/edit event, 06.2 delete dialog, calendar picker
@@ -60,7 +62,10 @@ repeats), for the years in memory and the current one; other cached years drop t
 them when opened. `_load` fetches only calendars a year's cache lacks or that have no token yet (getting the token
 first, `track`). Runs on start, pull to refresh, automatic and background sync, and after every write to Google (only
 that calendar). Switching a calendar on drops its token and its place in cached years. Without internet the files stay
-on screen and `error` is set.
+on screen and `error` is set. New sync tokens are saved only after the changed calendars were fetched, so a failed
+fetch asks Google for the same changes next time. Cache files and `local.json` are written to `<name>.tmp` and renamed
+over the old file (`writeAtomic` in local.dart), so a crash mid-write never leaves a broken file. In late December
+`_load` of the current year also loads the next one (reminders and widgets look 8 / 14 days ahead).
 If Google says access is gone (`restore()` returns false) the app goes back to the welcome screen.
 The `google` preference marks a signed-in install (older installs: a saved calendar list).
 
@@ -69,7 +74,7 @@ Not shown (owner, 2026-11-01): `evOf` (google.dart) drops events with `eventType
 birthdays in the primary calendar) and `calendars()` leaves out the old `#contacts@` calendar.
 
 ## Address subscriptions (04.2)
-`Store.subscribe` downloads the .ics (dart:io HttpClient, webcal:// read as https://), creates a Google calendar and
+`Store.subscribe` downloads the .ics (dart:io HttpClient, webcal:// read as https://, at most 20 MB), creates a Google calendar and
 copies the events (`_copyFeed`: events.import, then deletes events whose UID left the file). `refreshSubscriptions`
 repeats it at most hourly from `refresh()` and the background job (`syncNow`). Calendar id → address is the `subs`
 preference; such calendars are read-only in the app (`writable`, event details). Without a Google account the copy goes to
@@ -114,9 +119,11 @@ Calendars on this phone (`local:` ids) go to `LocalCalendar` with the same choic
 
 ## Notifications (07.3)
 After each fresh sync of the current year `Store._afterSync` calls `plan()` for the next 7 days and replaces all scheduled
-notifications (exact alarms, `USE_EXACT_ALARM`): event reminders (Google's reminder; the app's default when the calendar
+notifications except snoozed ones (their payload carries `"z":1`, `isSnooze`) (exact alarms, `USE_EXACT_ALARM`): event reminders (Google's reminder; the app's default when the calendar
 has none; nothing when "none" was chosen), all-day events the day before, a daily summary. New invitations and others'
-changes in shared calendars are shown at once (the first sync only remembers what exists). "Remind in 5 min" (snooze) runs in a
+changes in shared calendars are shown at once (the first sync only remembers what exists; the sync after the user's
+own write skips that calendar, so their own edits are not "changes by others"). Reminder, all-day and summary times are
+built as wall time (`DateTime(y, m, d, 0, minutes)`), right on daylight saving days too. "Remind in 5 min" (snooze) runs in a
 background isolate (`notificationTapBackground`); other actions open the app and Home handles them (`_fromNotification`).
 The background sync job (below) reschedules them too, so they stay current while the app is closed.
 
@@ -132,12 +139,30 @@ one and `layout-night/` the dark one, so the launcher follows the system theme. 
 
 ## Background sync (05.4)
 `Store.scheduleBackground` asks Android (channel `scheduleSync`) to run `SyncJob` (framework JobScheduler, no
-WorkManager: that library made the app crash at start) every N minutes (min 15) when online, skipped while the app is
+WorkManager: that library made the app crash at start) every N minutes (min 15) when online (without a Google account: also offline, `network: false`, since its main job
+then is renewing the week of planned reminders), as long as onboarding is done; skipped while the app is
 on screen (`MainActivity.visible`). The job starts a Flutter engine without UI and runs `backgroundSync` in main.dart: `Store.start(background:
-true)` (silent Google access only, never signs out), `syncNow()`, which saves the year, reschedules reminders, shows
+true)` (silent Google access only, never signs out; it leaves the sync to `syncNow`, so a run syncs once), `syncNow()`, which saves the year, reschedules reminders, shows
 invitation notifications and updates widgets; then it calls `done`. `Device.kt` serves the channel on both engines.
 Preferences are reloaded before comparing sync state, since each engine keeps its own copy. Each run records its time
 and result (`bgLast`, `bgResult`), shown in Settings → Accounts.
+
+## Motion (lib/motion.dart)
+Owner's choice (2026-12-09): the full package. One curve family (`Motion.ease`, a decelerating cubic; `Motion.spring`,
+a small overshoot) and three durations. Pieces, all still when Android's "Remove animations" is on (`Motion.off`):
+- `DotPageTransitions`: every pushed screen (theme's `pageTransitionsTheme`) slides in over a fade; the screen below
+  drifts left.
+- `ViewSwitcher` (Home): the view is keyed by its period (`_period`); a new period slides in from the side it lies on,
+  another view zooms in (deeper) or out. Picking a day inside the shown period does not switch.
+- `RollText`: the big dot numeral of `Hero2` flips in character by character (direction from the move).
+- `Appear`: fade and lift with a capped stagger: day rows (replayed per picked day), search results, timeline cards,
+  the week grid, the year's months, the hero titles.
+- `Press`: spring scale while pressed (buttons, tabs, toggles, the add button, year months).
+- `Pulse`: today in the year view and the now dot in the day view. `DotLoader`: the loading indicator.
+  `FillBar`: onboarding step bars. Day cells, the tab dot and the add button animate with implicit animations.
+Endless animations (`Pulse`, `DotLoader`) do not run in widget tests (`Motion.loops`): the PNG renders use fixed pumps.
+`CAL_SHOTS` also writes `motion/` frames (test "motion frames") that make a GIF with ffmpeg.
+Home screen widgets have no animation: they are bitmaps in RemoteViews.
 
 ## Crash report
 `CalendarApp` (CrashLog.kt) installs an uncaught-exception handler for the whole process (app, widgets, notification
