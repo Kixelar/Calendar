@@ -1,7 +1,7 @@
 # Status
 
-**Version:** `2026.12.9-dev` on `dev` (shown as `2026.12.09`). Last release: `2026.11.15` on `main` (tag, source code
-only, no APK).
+**Version:** `2026.12.09` on `main` (merged 2026-12-09, owner; no tag or GitHub Release yet). Previous release:
+`2026.11.15` (tag, source code only, no APK). Work continues on `dev`; the next change bumps it to `-dev` again.
 
 ## Latest (2026-12-09)
 - Code review: ten fixes (sync tokens saved after a successful fetch, crash-safe writes of `local.json` and the cache,

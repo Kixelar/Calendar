@@ -2,8 +2,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-7.0%2B-000000?style=flat-square&logo=android&logoColor=white" alt="Android 7.0+">
-  <img src="https://img.shields.io/badge/Flutter-3.47-000000?style=flat-square&logo=flutter&logoColor=white" alt="Flutter 3.47">
-  <img src="https://img.shields.io/badge/version-2026.11.08--dev-000000?style=flat-square" alt="Version 2026.11.08-dev">
+  <img src="https://img.shields.io/badge/Flutter-3.50-000000?style=flat-square&logo=flutter&logoColor=white" alt="Flutter 3.50">
+  <img src="https://img.shields.io/badge/version-2026.12.09-000000?style=flat-square" alt="Version 2026.12.09">
   <img src="https://img.shields.io/badge/languages-8-000000?style=flat-square" alt="8 languages">
   <img src="https://img.shields.io/badge/server-none-D71921?style=flat-square" alt="No server">
   <img src="https://img.shields.io/badge/license-GPL--3.0-000000?style=flat-square" alt="GPL-3.0">

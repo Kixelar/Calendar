@@ -56,7 +56,7 @@ Screen numbers refer to docs/design/mockup.html; the month, week and day views f
 - [x] Animations in the app (lib/motion.dart)
 - [ ] Check the animations on the phone (smoothness, nothing too slow or busy) and the snooze after opening the app
 - [ ] Maybe: widgets cross-fade when they redraw (ViewFlipper in RemoteViews), only if the owner wants it after seeing the app
-- [ ] README version badge to the release version at the next merge into `main` (still `2026.11.08-dev`)
+- [x] README version badge set to the release version (2026.12.09)
 
 ## At the end
 - [ ] Terms and privacy policy texts, support address; then 05.6 contact rows, 05.8 terms rows, welcome screen caption

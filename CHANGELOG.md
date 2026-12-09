@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.12.09-dev
+## 2026.12.09
 ### Added
 - Animations throughout the app: screens slide in, views slide between periods and zoom between year, month, week and
   day, the big dot numbers flip in, lists and the year's months come in one after another, buttons and tabs spring
