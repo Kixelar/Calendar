@@ -100,13 +100,17 @@ class Store extends ChangeNotifier {
   String get _lang => appLang(language);
   AppLocalizations get _l => lookupAppLocalizations(Locale(_lang));
 
-  /// Events of the next 8 days from what is loaded, for scheduling reminders.
-  List<Ev> get _soon {
+  /// Loaded events of the next [days] days, a multi-day event once; the next year too ([_load] loads it in December).
+  List<Ev> _next(int days) {
     final now = DateTime.now();
-    return [
-      for (var d = 0; d < 8; d++) ...?_days[DateTime(now.year, now.month, now.day + d).year]?[DateTime(now.year, now.month, now.day + d)],
-    ];
+    return {
+      for (var d = 0; d < days; d++)
+        if (DateTime(now.year, now.month, now.day + d) case final day) ...?_days[day.year]?[day],
+    }.toList();
   }
+
+  /// Events of the next 8 days from what is loaded, for scheduling reminders.
+  List<Ev> get _soon => _next(8);
 
   Future<void> reschedule() async {
     await notifier?.reschedule(plan(_soon, DateTime.now(), notifyPrefs, _l, _lang), _l, notifyPrefs);
@@ -115,10 +119,7 @@ class Store extends ChangeNotifier {
 
   /// Sends the next 14 days of events and the strings widgets need to Widgets.kt (07.1 / 07.2).
   Future<void> updateWidgets() async {
-    final now = DateTime.now(), l = _l;
-    final evs = {
-      for (var d = 0; d < 14; d++) ...?_days[DateTime(now.year, now.month, now.day + d).year]?[DateTime(now.year, now.month, now.day + d)],
-    };
+    final now = DateTime.now(), l = _l, evs = _next(14);
     final json = jsonEncode({
       'lang': _lang,
       'weekStart': weekStart,
@@ -194,11 +195,12 @@ class Store extends ChangeNotifier {
     }
   }
 
-  /// Asks Android to run the sync job every [syncMinutes] (at least 15) while online, or stops it (05.4).
+  /// Asks Android to run the sync job every [syncMinutes] (at least 15), or stops it (05.4). Without Google it still
+  /// runs, with or without a network: reminders are planned only a week ahead and must be renewed.
   Future<void> scheduleBackground() async {
     try {
-      await const MethodChannel('calendar/device')
-          .invokeMethod<void>('scheduleSync', {'minutes': signedIn && autoSync ? syncMinutes : 0, 'wifiOnly': wifiOnly});
+      await const MethodChannel('calendar/device').invokeMethod<void>(
+          'scheduleSync', {'minutes': onboarded && autoSync ? syncMinutes : 0, 'wifiOnly': wifiOnly, 'network': signedIn});
     } on MissingPluginException {
       // tests
     }
@@ -214,7 +216,7 @@ class Store extends ChangeNotifier {
   }
 
   /// After a fresh sync: reminders, plus notifications for new invitations and others' changes in shared calendars.
-  Future<void> _afterSync(List<Ev> evs, DateTime? previous) async {
+  Future<void> _afterSync(List<Ev> evs, DateTime? previous, {Set<String> own = const {}}) async {
     final n = notifier;
     if (n == null) return;
     await _p.reload(); // the background job and the app keep separate copies of the preferences
@@ -233,7 +235,7 @@ class Store extends ChangeNotifier {
     if (previous != null && p.sharedChanges) {
       final changed = <String, int>{};
       for (final e in evs) {
-        if ((cal(e.calId)?.shared ?? false) && (e.updated?.isAfter(previous) ?? false)) changed[e.calId] = (changed[e.calId] ?? 0) + 1;
+        if (!own.contains(e.calId) && (cal(e.calId)?.shared ?? false) && (e.updated?.isAfter(previous) ?? false)) changed[e.calId] = (changed[e.calId] ?? 0) + 1;
       }
       for (final c in changed.entries) {
         await n.sharedChanged(cal(c.key)!, c.value, _l, p);
@@ -280,7 +282,16 @@ class Store extends ChangeNotifier {
     for (final f in _dir!.listSync().whereType<File>().where((f) => f.path.endsWith('.json'))) {
       if (!keepLocal || f.uri.pathSegments.last != 'local.json') f.deleteSync();
     }
+    // Phone calendars that stay keep their subscription address, file hash and marker shape.
+    final subs = {for (final e in subscriptions.entries) if (keepLocal && isLocal(e.key)) e.key: e.value};
+    final shapes = {for (final e in _shapes.entries) if (keepLocal && isLocal(e.key)) e.key: e.value.index};
+    final hashes = {for (final k in _p.getKeys()) if (keepLocal && k.startsWith('subHash.local:')) k: _p.getString(k)!};
     await _p.clear();
+    if (subs.isNotEmpty) await _p.setString('subs', jsonEncode(subs));
+    if (shapes.isNotEmpty) await _p.setString('shapes', jsonEncode(shapes));
+    for (final e in hashes.entries) {
+      await _p.setString(e.key, e.value);
+    }
     local = LocalCalendar(_file('local'));
     cals = [];
     cals = _localCals();
@@ -288,6 +299,7 @@ class Store extends ChangeNotifier {
     signedIn = false;
     error = null;
     notifyListeners();
+    await scheduleBackground(); // not onboarded any more: stops the job
   }
 
   File _file(String name) => File('${_dir!.path}/$name.json');
@@ -312,7 +324,7 @@ class Store extends ChangeNotifier {
 
   void _write(String name, Object json) {
     try {
-      _file(name).writeAsStringSync(jsonEncode(json));
+      writeAtomic(_file(name), jsonEncode(json));
     } catch (_) {}
   }
 
@@ -335,6 +347,7 @@ class Store extends ChangeNotifier {
         if (background) throw StateError('no silent access'); // the app decides when it is opened
         return await _lostAccess();
       }
+      if (background) return; // syncNow does the rest, once
       await loadCalendars();
       await _sync(); // only calendars that changed since the last run are fetched again
     } catch (e) {
@@ -431,6 +444,7 @@ class Store extends ChangeNotifier {
     }
     await _p.setStringList('calendars', [for (final c in cals) if (c.on) c.id]);
     notifyListeners();
+    await scheduleBackground();
   }
 
   /// Calendars to ask Google for: the shown ones.
@@ -486,7 +500,7 @@ class Store extends ChangeNotifier {
   /// Asks Google which shown calendars ([only]: just these) changed and fetches only those again, for the years in
   /// memory and the current one; other cached years forget them, so they are fetched when opened. Then reminders,
   /// invitations and widgets follow the current year (also when nothing changed: time moves on).
-  Future<void> _sync({Set<String>? only}) async {
+  Future<void> _sync({Set<String>? only, bool own = false}) async {
     if (!signedIn) return;
     final t = _tokens, changed = <Cal>[], patches = <(Cal, List<gcal.Event>)>[];
     for (final c in _toFetch.where((c) => only == null || only.contains(c.id))) {
@@ -497,7 +511,6 @@ class Store extends ChangeNotifier {
       final single = items != null && items.every((e) => (e.recurrence?.isEmpty ?? true) && e.recurringEventId == null);
       single ? patches.add((c, items)) : changed.add(c);
     }
-    await _setTokens(t);
     await _patch(patches);
     final now = DateTime.now().year, ids = {for (final c in changed) c.id};
     if (changed.isNotEmpty) {
@@ -511,11 +524,13 @@ class Store extends ChangeNotifier {
         }
       }
     }
+    // Saved only now: if a fetch above failed, the next sync asks Google for the same changes again.
+    await _setTokens(t);
     error = null; // Google answered
     await _p.reload();
     final previous = lastSync;
     await _p.setInt('lastSync', DateTime.now().millisecondsSinceEpoch);
-    await _afterSync(_yearOf(await _readAsync('events_$now'))?.evs ?? const [], previous);
+    await _afterSync(_yearOf(await _readAsync('events_$now'))?.evs ?? const [], previous, own: own ? only ?? const {} : const {});
     notifyListeners();
   }
 
@@ -546,7 +561,7 @@ class Store extends ChangeNotifier {
   /// After a write to Google: fetch what changed in those calendars (usually just the edited event's calendar).
   Future<void> _afterWrite(Set<String> calIds) async {
     try {
-      await _sync(only: calIds);
+      await _sync(only: calIds, own: true); // the user's own edit is no "change by others"
     } catch (e) {
       error = '$e';
       _days.clear(); // the next view reads the cache and fetches what it lacks
@@ -605,6 +620,13 @@ class Store extends ChangeNotifier {
     _days[year] ??= indexByDay(_visible(_localYear(year)), year); // nothing cached and nothing to fetch (all hidden)
     _loading.remove(year);
     notifyListeners();
+    // Late December: reminders and widgets reach into January, so the next year is needed too.
+    final now = DateTime.now().year, ahead = DateTime.now().add(const Duration(days: 14)).year;
+    if (year == now && ahead != now) {
+      await _load(ahead);
+    } else if (year == ahead && ahead != now) {
+      await reschedule();
+    }
   }
 
   /// 02.5: finds events whose title, place, notes, guests, organizer or calendar contain every word of [query]

@@ -34,7 +34,7 @@ class LocalCalendar {
 
   static bool isLocal(String calId) => calId.startsWith('local:');
 
-  void _save() => _file.writeAsStringSync(jsonEncode({
+  void _save() => writeAtomic(_file, jsonEncode({
         'cals': [for (final e in _names.entries) {'id': e.key, 'name': e.value}],
         'events': {for (final e in _events.entries) e.key: [for (final v in e.value) v.toJson()]},
       }));
@@ -223,4 +223,10 @@ class LocalCalendar {
 
   /// Every event of a local calendar, for the .ics export.
   List<gcal.Event> allEvents(String calId) => List.of(_events[calId] ?? const []);
+}
+
+/// Writes [text] to a temporary file and renames it over [f]: a crash mid-write leaves the old file whole.
+void writeAtomic(File f, String text) {
+  final tmp = File('${f.path}.tmp')..writeAsStringSync(text, flush: true);
+  tmp.renameSync(f.path);
 }

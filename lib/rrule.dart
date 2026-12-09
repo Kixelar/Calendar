@@ -104,7 +104,7 @@ List<DateTime> occurrences(List<String> lines, DateTime start, DateTime from, Da
   final rule = lines.where((l) => l.startsWith('RRULE:')).firstOrNull;
   if (rule == null) return [if (!start.isBefore(from) && start.isBefore(to)) start];
   final p = {for (final part in rule.substring(6).split(';')) if (part.contains('=')) part.split('=')[0]: part.split('=')[1]};
-  final freq = p['FREQ'], interval = int.tryParse(p['INTERVAL'] ?? '') ?? 1, count = int.tryParse(p['COUNT'] ?? '');
+  final freq = p['FREQ'], interval = (int.tryParse(p['INTERVAL'] ?? '') ?? 1).clamp(1, 1000), count = int.tryParse(p['COUNT'] ?? '');
   final until = _icsTime(p['UNTIL']), untilDay = allDay || p['UNTIL']?.length == 8; // a date-only UNTIL counts its whole day
   const names = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
   // BYDAY entries as (ordinal or 0, weekday 1..7).
@@ -144,7 +144,22 @@ List<DateTime> occurrences(List<String> lines, DateTime start, DateTime from, Da
 
   final out = <DateTime>[];
   var n = 0;
-  for (var k = 0; k < 5000; k++) {
+  // Without COUNT nothing before [from] matters: start a period early (so it is never skipped) instead of at the
+  // series start, so old daily series still show and long series stay fast.
+  var k0 = 0;
+  if (count == null && from.isAfter(start)) {
+    final days = DateTime.utc(from.year, from.month, from.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+    final months = (from.year - start.year) * 12 + from.month - start.month;
+    k0 = switch (freq) {
+      'DAILY' => days ~/ interval - 1,
+      'WEEKLY' => days ~/ (7 * interval) - 1,
+      'MONTHLY' => months ~/ interval - 1,
+      'YEARLY' => (from.year - start.year) ~/ interval - 1,
+      _ => 0,
+    };
+    if (k0 < 0) k0 = 0;
+  }
+  for (var k = k0; k < k0 + 5000; k++) {
     final List<DateTime> period;
     switch (freq) {
       case 'DAILY':

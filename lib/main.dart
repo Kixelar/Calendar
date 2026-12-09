@@ -38,12 +38,13 @@ Future<void> backgroundSync() async {
   final store = Store()..notifier = Notifier();
   try {
     await store.start(background: true);
-    if (store.signedIn) {
+    // Without Google too: calendars on the phone need their reminders renewed (they are planned a week ahead).
+    if (store.onboarded) {
       await store.notifier!.init(await store.timeZone(), background: true);
       await store.syncNow();
     }
     // The result shows in Settings → Accounts, since this run has no screen.
-    await store.noteBackground(store.error ?? (store.signedIn ? 'ok' : 'signed out'));
+    await store.noteBackground(store.error ?? 'ok');
   } catch (e) {
     // offline or no silent access: the next run or opening the app tries again
     try {

@@ -26,7 +26,8 @@ object Device {
                 }
                 // 05.4 automatic sync: run SyncJob every N minutes (Android's minimum is 15) when online; 0 stops it.
                 "scheduleSync" -> {
-                    SyncJob.schedule(context, call.argument<Int>("minutes")!!, call.argument<Boolean>("wifiOnly")!!)
+                    SyncJob.schedule(context, call.argument<Int>("minutes")!!, call.argument<Boolean>("wifiOnly")!!,
+                        call.argument<Boolean>("network") ?: true)
                     result.success(null)
                 }
                 // "Wi-Fi only": in-app automatic sync waits while the phone is on a metered network.

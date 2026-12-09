@@ -23,15 +23,16 @@ class SyncJob : JobService() {
         private const val TEST_ID = 32
         private const val TIMEOUT_MS = 120_000L
 
-        /** Runs the job every [minutes] (at least 15) when online, or only on Wi-Fi; 0 or less cancels it. */
-        fun schedule(context: Context, minutes: Int, wifiOnly: Boolean) {
+        /** Runs the job every [minutes] (at least 15) when online, or only on Wi-Fi; 0 or less cancels it.
+         *  Without [network] (no Google account) it runs offline too: it mostly renews reminders. */
+        fun schedule(context: Context, minutes: Int, wifiOnly: Boolean, network: Boolean = true) {
             val js = context.getSystemService(JobScheduler::class.java)
             if (minutes <= 0) {
                 js.cancel(ID)
                 return
             }
             val every = maxOf(15, minutes) * 60_000L
-            val net = if (wifiOnly) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY
+            val net = if (!network) JobInfo.NETWORK_TYPE_NONE else if (wifiOnly) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY
             // Scheduling again restarts the period: the app does this on every start, so leave a matching job alone.
             val pending = js.getPendingJob(ID)
             @Suppress("DEPRECATION")

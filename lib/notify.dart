@@ -54,7 +54,7 @@ List<Planned> plan(List<Ev> evs, DateTime now, NotifyPrefs p, AppLocalizations l
     String body;
     if (e.allDay) {
       if (p.allDayAt < 0) continue;
-      at = DateTime(e.start.year, e.start.month, e.start.day - 1).add(Duration(minutes: p.allDayAt));
+      at = DateTime(e.start.year, e.start.month, e.start.day - 1, 0, p.allDayAt); // wall time, right on DST days too
       body = '${DateFormat.EEEE(locale).format(e.start)} · ${l.allDay}';
     } else {
       // An explicit "none" in Google stays none; a calendar without a default falls back to the app's default.
@@ -69,7 +69,7 @@ List<Planned> plan(List<Ev> evs, DateTime now, NotifyPrefs p, AppLocalizations l
   if (p.summary) {
     for (var d = 0; d < days; d++) {
       final day = DateTime(now.year, now.month, now.day + d);
-      final at = day.add(Duration(minutes: p.summaryAt));
+      final at = DateTime(day.year, day.month, day.day, 0, p.summaryAt);
       if (!at.isAfter(now)) continue;
       final today = [
         for (final e in evs)
@@ -121,10 +121,12 @@ class Notifier {
           visibility: hide ? NotificationVisibility.private : NotificationVisibility.public,
           actions: actions);
 
-  /// Replaces all scheduled reminders and summaries with [plans].
+  /// Replaces all scheduled reminders and summaries with [plans]; snoozed reminders stay.
   Future<void> reschedule(List<Planned> plans, AppLocalizations l, NotifyPrefs p) async {
     if (!_ready) return;
-    await _p.cancelAllPendingNotifications();
+    for (final n in await _p.pendingNotificationRequests()) {
+      if (!isSnooze(n.payload)) await _p.cancel(id: n.id);
+    }
     for (final n in plans) {
       final nd = NotificationDetails(
         android: n.summary
@@ -208,6 +210,9 @@ Future<void> notificationTapBackground(NotificationResponse r) async {
     androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     title: j['t'] as String?,
     body: j['b'] as String?,
-    payload: r.payload,
+    payload: jsonEncode({...j, 'z': 1}), // marks it as snoozed, so Notifier.reschedule leaves it alone
   );
 }
+
+/// Whether a scheduled notification's payload is a snoozed reminder.
+bool isSnooze(String? payload) => payload != null && payload.contains('"z":1');
