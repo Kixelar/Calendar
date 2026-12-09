@@ -291,6 +291,7 @@
   "importFile": "Bestand importeren",
   "importFileHint": ".ics-bestand van de telefoon",
   "exportAll": "Alles exporteren",
+  "exportHint": "Agenda’s op deze telefoon worden samen met de app verwijderd. Exporteer ze af en toe om een kopie te bewaren.",
   "importExport": "Importeren en exporteren",
   "importTo": "{n, plural, =1{1 afspraak importeren naar} other{{n} afspraken importeren naar}}",
   "importing": "Importeren {done} van {n}",

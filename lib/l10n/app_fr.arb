@@ -291,6 +291,7 @@
   "importFile": "Importer un fichier",
   "importFileHint": "Fichier .ics du téléphone",
   "exportAll": "Tout exporter",
+  "exportHint": "Les agendas de ce téléphone sont supprimés avec l’application. Exportez-les de temps en temps pour en garder une copie.",
   "importExport": "Importer et exporter",
   "importTo": "{n, plural, =1{Importer 1 événement dans} other{Importer {n} événements dans}}",
   "importing": "Importation {done} sur {n}",

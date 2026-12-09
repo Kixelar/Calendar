@@ -1072,6 +1072,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get exportAll => 'Alles exporteren';
 
   @override
+  String get exportHint =>
+      'Agenda’s op deze telefoon worden samen met de app verwijderd. Exporteer ze af en toe om een kopie te bewaren.';
+
+  @override
   String get importExport => 'Importeren en exporteren';
 
   @override

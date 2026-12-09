@@ -1073,6 +1073,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exportAll => 'Alles exportieren';
 
   @override
+  String get exportHint =>
+      'Kalender auf diesem Telefon werden mit der App gelöscht. Exportiere sie ab und zu, um eine Kopie zu behalten.';
+
+  @override
   String get importExport => 'Import und Export';
 
   @override

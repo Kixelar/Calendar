@@ -1070,6 +1070,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportAll => 'Export all';
 
   @override
+  String get exportHint =>
+      'Calendars on this phone are deleted together with the app. Export them now and then to keep a copy.';
+
+  @override
   String get importExport => 'Import and export';
 
   @override

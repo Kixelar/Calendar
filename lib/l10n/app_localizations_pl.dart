@@ -1080,6 +1080,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get exportAll => 'Eksportuj wszystko';
 
   @override
+  String get exportHint =>
+      'Kalendarze na tym telefonie znikają razem z aplikacją. Eksportuj je co jakiś czas, żeby mieć kopię.';
+
+  @override
   String get importExport => 'Import i eksport';
 
   @override

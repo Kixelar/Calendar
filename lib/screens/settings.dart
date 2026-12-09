@@ -334,6 +334,9 @@ class DataPrivacy extends StatelessWidget {
             Section(left: l.importExport, children: [
                 ValueRow(l.importFile, value: '.ics', onTap: () => importIcsFile(context, store)),
                 ValueRow(l.exportAll, value: '.ics', onTap: () => exportIcsFile(context, store)),
+                // Phone calendars have no other copy (owner chose export over Android backup, 2026-12-09).
+                if (store.local.calendars.isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Text(l.exportHint, style: T.bodySm(t.secondary))),
               ]),
             Section(left: l.device, children: [
               RowItem(

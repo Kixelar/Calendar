@@ -333,6 +333,7 @@
   "importFile": "Import file",
   "importFileHint": ".ics file from the phone",
   "exportAll": "Export all",
+  "exportHint": "Calendars on this phone are deleted together with the app. Export them now and then to keep a copy.",
   "importExport": "Import and export",
   "importTo": "{n, plural, =1{Import 1 event to} other{Import {n} events to}}",
   "@importTo": {"placeholders": {"n": {"type": "int"}}},

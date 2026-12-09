@@ -1072,6 +1072,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get exportAll => 'Esporta tutto';
 
   @override
+  String get exportHint =>
+      'I calendari su questo telefono vengono eliminati insieme all’app. Esportali ogni tanto per averne una copia.';
+
+  @override
   String get importExport => 'Importa ed esporta';
 
   @override

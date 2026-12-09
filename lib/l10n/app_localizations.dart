@@ -1853,6 +1853,12 @@ abstract class AppLocalizations {
   /// **'Export all'**
   String get exportAll;
 
+  /// No description provided for @exportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendars on this phone are deleted together with the app. Export them now and then to keep a copy.'**
+  String get exportHint;
+
   /// No description provided for @importExport.
   ///
   /// In en, this message translates to:
