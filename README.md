@@ -80,7 +80,7 @@ On Nothing phones with Glyph lights:
 
 <img src="docs/images/settings.png" width="100%" alt="Settings, appearance, notifications and accounts">
 
-Reminders, a daily summary and invitation notifications (with "snooze 5 min"), app lock with your fingerprint, face
+Reminders, a daily summary and invitation notifications (with "remind in 5 min"), app lock with your fingerprint, face
 or screen lock code, background sync on a schedule (optionally only on Wi-Fi) and an offline cache, so the app opens
 instantly.
 

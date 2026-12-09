@@ -948,7 +948,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharedCalendars => 'Shared calendars';
 
   @override
-  String get snooze => 'Snooze 5 min';
+  String get snooze => 'Remind in 5 min';
 
   @override
   String get details => 'Details';

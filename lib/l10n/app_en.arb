@@ -296,7 +296,7 @@
   "changesIn": "Changes: {name}",
   "@changesIn": {"placeholders": {"name": {"type": "String"}}},
   "sharedCalendars": "Shared calendars",
-  "snooze": "Snooze 5 min",
+  "snooze": "Remind in 5 min",
   "details": "Details",
   "off2": "Off",
   "personal": "Personal",

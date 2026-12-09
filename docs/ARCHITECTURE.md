@@ -116,7 +116,7 @@ Calendars on this phone (`local:` ids) go to `LocalCalendar` with the same choic
 After each fresh sync of the current year `Store._afterSync` calls `plan()` for the next 7 days and replaces all scheduled
 notifications (exact alarms, `USE_EXACT_ALARM`): event reminders (Google's reminder; the app's default when the calendar
 has none; nothing when "none" was chosen), all-day events the day before, a daily summary. New invitations and others'
-changes in shared calendars are shown at once (the first sync only remembers what exists). "Snooze 5 min" runs in a
+changes in shared calendars are shown at once (the first sync only remembers what exists). "Remind in 5 min" (snooze) runs in a
 background isolate (`notificationTapBackground`); other actions open the app and Home handles them (`_fromNotification`).
 The background sync job (below) reschedules them too, so they stay current while the app is closed.
 
