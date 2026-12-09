@@ -8,6 +8,7 @@ import 'package:calendar/google.dart';
 import 'package:calendar/l10n/app_localizations.dart';
 import 'package:calendar/help.dart';
 import 'package:calendar/ics.dart';
+import 'package:calendar/local.dart';
 import 'package:calendar/main.dart';
 import 'package:calendar/notify.dart';
 import 'package:calendar/rrule.dart';
@@ -200,7 +201,7 @@ class _OfflineGoogle extends GoogleCalendar {
 }
 
 Future<void> _fonts() async {
-  const dir = 'C:/src/flutter/bin/cache/artifacts/material_fonts';
+  final dir = '${Platform.environment['FLUTTER_ROOT'] ?? 'C:/src/flutter'}/bin/cache/artifacts/material_fonts';
   // flutter test does not load the app's own fonts (pubspec.yaml): add them from the files.
   final fonts = {
     'Roboto': ['$dir/Roboto-Regular.ttf'],
@@ -221,6 +222,29 @@ Future<void> _fonts() async {
 }
 
 void main() {
+  test('review fixes: old daily series, atomic writes, snooze marker, DST-safe reminder times', () async {
+    // A daily series from 2005 (over 5000 days back) still shows today; COUNT still counts from the start.
+    final from = DateTime(2026, 12, 1), to = DateTime(2026, 12, 4);
+    expect(occurrences(['RRULE:FREQ=DAILY'], DateTime(2005, 1, 1, 8), from, to), [for (var d = 1; d < 4; d++) DateTime(2026, 12, d, 8)]);
+    expect(occurrences(['RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU'], DateTime(2000, 1, 4, 9), from, DateTime(2026, 12, 31)), [DateTime(2026, 12, 1, 9), DateTime(2026, 12, 15, 9), DateTime(2026, 12, 29, 9)]);
+    expect(occurrences(['RRULE:FREQ=DAILY;COUNT=3'], DateTime(2026, 11, 29), from, to), [DateTime(2026, 12, 1)]);
+    expect(occurrences(['RRULE:FREQ=DAILY;INTERVAL=0'], DateTime(2026, 12, 1), from, to).length, 3); // bad data, no endless loop
+
+    final dir = Directory.systemTemp.createTempSync('cal');
+    final f = File('${dir.path}/local.json')..writeAsStringSync('old');
+    writeAtomic(f, 'new');
+    expect([f.readAsStringSync(), File('${f.path}.tmp').existsSync()], ['new', false]);
+    dir.deleteSync(recursive: true);
+
+    expect([isSnooze('{"c":"x","z":1}'), isSnooze('{"c":"x"}'), isSnooze(null)], [true, false, false]);
+
+    // 29 March 2026: clocks go forward; the summary still comes at 7:30 wall time.
+    await initializeDateFormatting();
+    final p = plan([Ev('A', 'c', DateTime(2026, 3, 29, 10), DateTime(2026, 3, 29, 11), reminder: 10)], DateTime(2026, 3, 28, 12),
+        const NotifyPrefs(), _l, 'pl');
+    expect(p.where((n) => n.summary).single.at, DateTime(2026, 3, 29, 7, 30));
+  });
+
   test('multi-day and midnight-ending events land on the right days', () {
     final evs = [
       Ev('trip', 'p', DateTime(2026, 12, 30), DateTime(2027, 1, 2), allDay: true), // all-day end is exclusive
