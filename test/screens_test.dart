@@ -856,16 +856,22 @@ void main() {
     await t.pump();
     await t.tap(find.text('DZIEŃ'));
     await t.pump();
+    await t.pump(const Duration(seconds: 1)); // the view switch animation leaves one view
+    await t.pump();
     final weekday = DateFormat.EEEE('pl').format(DateTime.now()).toUpperCase();
     expect(find.text(weekday), findsOneWidget);
     for (var i = 0; i < 2; i++) {
       await t.tap(find.byTooltip('Następny'));
+      await t.pump(); // the first frame starts the animation clock
       await t.pump(const Duration(seconds: 1));
+      await t.pump(); // the old view leaves after its animation ends
     }
     expect(find.text(weekday), findsNothing);
     await t.tap(find.text('DZIEŃ'));
     await t.pump(const Duration(milliseconds: 100));
     await t.tap(find.text('DZIEŃ'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
     await t.pump();
     expect(find.text(weekday), findsOneWidget);
     await t.pumpWidget(const SizedBox()); // stops the minute ticker
@@ -913,10 +919,13 @@ void main() {
       if (tab >= 0) {
         await t.tap(find.text([_l.year, _l.month, _l.week, _l.day][tab].toUpperCase()));
         await t.pump();
+        await t.pump(const Duration(seconds: 1)); // the view switch animation ends
+        await t.pump();
       }
       await act?.call(t);
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50))); // fake event load
       await t.pump();
+      await t.pump(const Duration(seconds: 2)); // entrance animations (motion.dart) finish
       expect(t.takeException(), isNull);
       await t.runAsync(() async {
         final img = await t.renderObject<RenderRepaintBoundary>(find.byKey(key)).toImage();
@@ -969,6 +978,8 @@ void main() {
     testWidgets('empty day', (t) => shot(t, '06_1_empty_day', tab: 3, act: (t) async {
           for (var i = 0; i < 3; i++) {
             await t.tap(find.byTooltip(_l.following));
+            await t.pump();
+            await t.pump(const Duration(seconds: 1)); // the old day slides out
             await t.pump();
           }
         }));
@@ -1056,5 +1067,50 @@ void main() {
       await shot(t, '02_4_day_12h', tab: 3, prefs: {'use24h': false});
     });
     testWidgets('month light', (t) => shot(t, '02_2_month_light', b: Brightness.light));
+    // Frames of the animations (motion.dart) every 1/30 s in motion/, e.g. for a GIF: next month, the year, back
+    // into a month, a day, the next day, then an event screen.
+    testWidgets('motion frames', (t) async {
+      SharedPreferences.setMockInitialValues({'onboarded': true, 'google': true, 'language': ?_lang});
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.localesTestValue = const [Locale('pl')];
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      final store = Store(_FakeGoogle(), Directory.systemTemp.createTempSync());
+      final key = GlobalKey(), dir = Directory('$_out/motion')..createSync(recursive: true);
+      await t.runAsync(store.start);
+      await t.pumpWidget(RepaintBoundary(key: key, child: App(store)));
+      await t.pump();
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(seconds: 2));
+      var n = 0;
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await t.runAsync(() async {
+            final img = await t.renderObject<RenderRepaintBoundary>(find.byKey(key)).toImage();
+            final data = await img.toByteData(format: ui.ImageByteFormat.png);
+            File('${dir.path}/${'${n++}'.padLeft(4, '0')}.png').writeAsBytesSync(data!.buffer.asUint8List());
+          });
+          await t.pump(const Duration(milliseconds: 33));
+        }
+      }
+
+      Future<void> tap(Finder f, int count) async {
+        await t.tap(f);
+        await t.pump();
+        await frames(count);
+      }
+
+      await frames(10);
+      await tap(find.byTooltip(_l.following).first, 24);
+      await tap(find.text(_l.year.toUpperCase()).last, 30);
+      await tap(find.text(_l.year.toUpperCase()).last, 30); // twice: back to today's year
+      await tap(find.text('GRU').first, 26);
+      await tap(find.text('15').first, 18);
+      await tap(find.text('15').first, 26); // the picked day again: its day view
+      await tap(find.byTooltip(_l.following).first, 24);
+      await tap(find.byTooltip(_l.settings), 22);
+      await t.pumpWidget(const SizedBox());
+    });
   }, skip: _out == null);
 }

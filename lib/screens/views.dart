@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../google.dart';
+import '../motion.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -63,17 +64,29 @@ int minsTo(Ev e, DateTime now) => (e.start.difference(now).inSeconds + 59) ~/ 60
 Widget dayNum(BuildContext c, DateTime d, {required bool sel, bool out = false, bool hol = false}) {
   final t = Tok.of(c), today = dayOf(DateTime.now());
   final isToday = d == today;
-  return Container(
+  // The selection circle fills in (and the old one empties) instead of jumping.
+  final quick = Motion.off(c) ? Duration.zero : Motion.fast;
+  return AnimatedContainer(
+    duration: quick,
+    curve: Motion.ease,
     width: 34,
     height: 34,
     alignment: Alignment.center,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: sel ? t.display : isToday ? t.accent : null,
+      color: sel ? t.display : isToday ? t.accent : t.display.withValues(alpha: 0),
       border: Border.all(color: sel ? t.display : hol && !isToday ? t.borderControl : Colors.transparent),
     ),
-    child: Text('${d.day}',
-        style: T.displayMd(sel ? t.bg : isToday ? Colors.white : out ? t.dotOff : Look.dimPast && d.isBefore(today) ? t.disabled : t.display)),
+    child: AnimatedScale(
+      scale: sel ? 1.08 : 1,
+      duration: Motion.off(c) ? Duration.zero : Motion.base,
+      curve: Motion.spring,
+      child: AnimatedDefaultTextStyle(
+        duration: quick,
+        style: T.displayMd(sel ? t.bg : isToday ? Colors.white : out ? t.dotOff : Look.dimPast && d.isBefore(today) ? t.disabled : t.display),
+        child: Text('${d.day}'),
+      ),
+    ),
   );
 }
 
@@ -398,7 +411,8 @@ class DayTimeline extends StatelessWidget {
             height: ht(x),
             left: gut + span * c / n,
             width: span / n - (c < n - 1 ? 4 : 0),
-            child: _Card(x, store, n: n, now: now),
+            // Cards drop into the timeline in time order.
+            child: Appear(index: g.indexOf(x), dy: 10, child: _Card(x, store, n: n, now: now)),
           ));
         }
       }
@@ -442,7 +456,7 @@ class DayTimeline extends StatelessWidget {
           right: right,
           height: 16,
           child: Row(children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle)),
+            Pulse(color: t.accent),
             Container(width: 8, height: 1, color: t.accent),
             Container(color: t.bg, padding: const EdgeInsets.symmetric(horizontal: 4), child: monoCentred(Text(hmShort(context, now), style: red), 11.5)),
             Expanded(child: Container(height: 1, color: t.accent)),

@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'google.dart';
 import 'l10n/app_localizations.dart';
+import 'motion.dart';
 import 'screens/event.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -226,8 +229,10 @@ class Toggle extends StatelessWidget {
       label: label,
       child: GestureDetector(
         onTap: () => onChanged(!value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+        child: Press(
+          scale: .92,
+          child: AnimatedContainer(
+          duration: Motion.off(context) ? Duration.zero : const Duration(milliseconds: 260),
           curve: const Cubic(0.2, 0, 0, 1),
           width: 48,
           height: 28,
@@ -238,11 +243,19 @@ class Toggle extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: value ? t.display : t.borderControl),
           ),
-          child: Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(color: value ? t.bg : t.secondary, shape: BoxShape.circle),
+          // The knob stretches while it travels, like a drop of ink.
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey(value),
+            tween: Tween(begin: Motion.off(context) ? 1 : 0, end: 1),
+            duration: const Duration(milliseconds: 300),
+            builder: (_, v, _) => AnimatedContainer(
+              duration: Motion.off(context) ? Duration.zero : const Duration(milliseconds: 260),
+              width: 20 + 6 * math.sin(v * math.pi),
+              height: 20,
+              decoration: BoxDecoration(color: value ? t.bg : t.secondary, borderRadius: BorderRadius.circular(10)),
+            ),
           ),
+        ),
         ),
       ),
     );
@@ -269,7 +282,9 @@ class Btn extends StatelessWidget {
       BtnKind.danger => (t.accent, Colors.white),
       BtnKind.text => (Colors.transparent, t.primary),
     };
-    return Material(
+    return Press(
+      scale: .96,
+      child: Material(
       color: bg,
       shape: StadiumBorder(side: kind == BtnKind.secondary ? BorderSide(color: t.borderControl) : BorderSide.none),
       child: InkWell(
@@ -279,14 +294,18 @@ class Btn extends StatelessWidget {
           height: 48,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           alignment: Alignment.center,
-          child: busy
-              ? SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 1.5, color: fg))
-              : Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                  if (icon != null) Icon(icon, size: 20, color: fg),
-                  // Shrinks a label that is a few pixels too wide (Lettera Mono is broad) instead of cutting it.
-                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text.toUpperCase(), style: T.labelMd(fg), maxLines: 1))),
-                ]),
+          child: AnimatedSwitcher(
+            duration: Motion.off(context) ? Duration.zero : Motion.fast,
+            child: busy
+                ? DotLoader(key: const ValueKey('busy'), color: fg)
+                : Row(key: const ValueKey('label'), mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                    if (icon != null) Icon(icon, size: 20, color: fg),
+                    // Shrinks a label that is a few pixels too wide (Lettera Mono is broad) instead of cutting it.
+                    Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text.toUpperCase(), style: T.labelMd(fg), maxLines: 1))),
+                  ]),
+          ),
         ),
+      ),
       ),
     );
   }
@@ -374,10 +393,11 @@ class ValueRow extends StatelessWidget {
 /// Big number + title and caption with prev/next arrows (.title).
 /// Without a title the caption takes the title's look on the lower line (year view).
 class Hero2 extends StatelessWidget {
-  const Hero2({super.key, required this.big, this.title, required this.caption, required this.onMove});
+  const Hero2({super.key, required this.big, this.title, required this.caption, required this.onMove, this.roll = 1});
   final String big, caption;
   final String? title;
   final ValueChanged<int> onMove;
+  final int roll; // the big number flips in from below (1, next), above (-1, previous) or fades in (0)
   @override
   Widget build(BuildContext context) {
     final t = Tok.of(context);
@@ -387,16 +407,21 @@ class Hero2 extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 22, 10, 14),
       child: Row(children: [
         // No min-width (mockup has 68px): the gap to the text stays the same for "1", "44" and "2026" (owner).
-        Text(big, style: T.displayLg(t.display).copyWith(fontSize: 44, height: 1, letterSpacing: .9)),
+        RollText(big, dir: roll, style: T.displayLg(t.display).copyWith(fontSize: 44, height: 1, letterSpacing: .9)),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (title == null) SizedBox(height: head.fontSize! * head.height!),
-            Semantics(
-              header: true,
-              child: Text((title ?? caption).toUpperCase(), style: head, maxLines: 1, softWrap: false, overflow: TextOverflow.fade),
+            Appear(
+              dx: 18 * roll.toDouble(),
+              dy: 0,
+              child: Semantics(
+                header: true,
+                child: Text((title ?? caption).toUpperCase(), style: head, maxLines: 1, softWrap: false, overflow: TextOverflow.fade),
+              ),
             ),
-            if (title != null) Text(caption.toUpperCase(), style: sub, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (title != null)
+              Appear(index: 2, dx: 18 * roll.toDouble(), dy: 0, child: Text(caption.toUpperCase(), style: sub, maxLines: 1, overflow: TextOverflow.ellipsis)),
           ]),
         ),
         IconBtn(Icons.chevron_left, onTap: () => onMove(-1), label: l10n(context).previous),

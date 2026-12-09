@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../google.dart';
+import '../motion.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -25,10 +26,8 @@ Widget _bars(BuildContext c, int step) {
       child: Row(spacing: 4, children: [
         for (var i = 0; i < 4; i++)
           Expanded(
-            child: Container(
-              height: 8,
-              decoration: BoxDecoration(color: i <= step ? t.display : t.dotOff, borderRadius: BorderRadius.circular(2)),
-            ),
+            // The step just reached fills from the left as its screen comes in.
+            child: SizedBox(height: 8, child: FillBar(on: i <= step ? t.display : t.dotOff, off: t.dotOff, animate: i == step && step > 0)),
           ),
       ]),
     ),

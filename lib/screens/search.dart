@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../google.dart';
+import '../motion.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -156,14 +157,21 @@ class _SearchState extends State<Search> {
               if (_busy)
                 Padding(
                   padding: const EdgeInsets.only(top: 32),
-                  child: Center(child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 1.5, color: t.secondary))),
+                  child: Center(child: DotLoader(color: t.secondary)),
                 )
               else if (_error != null)
                 note(l.failed(_error!), t.accentText)
               else if (_results != null && shown.isEmpty)
                 note(l.noResults, t.secondary),
-              if (upcoming.isNotEmpty) Section(left: l.upcoming, right: '${upcoming.length}', children: [for (final e in upcoming) row(e, false)]),
-              if (past.isNotEmpty) Section(left: l.past, right: '${past.length}', children: [for (final e in past) row(e, true)]),
+              // Results cascade in; a new query plays it again.
+              if (upcoming.isNotEmpty)
+                Section(left: l.upcoming, right: '${upcoming.length}', children: [
+                  for (final (i, e) in upcoming.indexed) Appear(key: ValueKey('${_q.text}/u$i/$_filter'), index: i, child: row(e, false)),
+                ]),
+              if (past.isNotEmpty)
+                Section(left: l.past, right: '${past.length}', children: [
+                  for (final (i, e) in past.indexed) Appear(key: ValueKey('${_q.text}/p$i/$_filter'), index: upcoming.length + i, child: row(e, true)),
+                ]),
             ]),
           ),
         ]),

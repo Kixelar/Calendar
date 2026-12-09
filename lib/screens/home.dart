@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../google.dart';
+import '../motion.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -28,6 +29,8 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   int tab = 1;
   DateTime focus = dayOf(DateTime.now());
+  // How the last move animates (motion.dart ViewSwitcher): -1 / 1 to another period, 0 with [_zoom] to another view.
+  int _dir = 0, _zoom = 0;
   late final Timer _tick;
 
   Store get store => widget.store;
@@ -151,9 +154,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   void go(DateTime d, int t) => setState(() {
-        focus = dayOf(d);
+        final day = dayOf(d);
+        _zoom = (t - tab).sign;
+        _dir = t != tab ? 0 : day.compareTo(focus).sign;
+        focus = day;
         tab = t;
       });
+
+  /// The period a view shows: changing it slides the view, picking a day inside it does not.
+  String get _period => switch (tab) {
+        0 => 'y${focus.year}',
+        1 => 'm${focus.year}-${focus.month}',
+        2 => 'w${Look.weekOf(focus)}',
+        _ => 'd$focus',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -195,12 +209,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     backgroundColor: t.surfaceRaised,
                     // The month's list scrolls inside a frame that holds the grid (depth 1); both may pull to refresh.
                     notificationPredicate: (n) => n.depth <= 1 && n.metrics.axis == Axis.vertical,
-                    child: tab == 1
-                        ? _month(context)
-                        : CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
-                            ...switch (tab) { 0 => _year(context), 2 => _week(context), _ => _day(context) },
-                            const SliverToBoxAdapter(child: SizedBox(height: 54)),
-                          ]),
+                    child: ViewSwitcher(
+                      dir: _dir,
+                      zoom: _zoom,
+                      child: KeyedSubtree(
+                        key: ValueKey(_period),
+                        child: tab == 1
+                            ? _month(context)
+                            : CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
+                                ...switch (tab) { 0 => _year(context), 2 => _week(context), _ => _day(context) },
+                                const SliverToBoxAdapter(child: SizedBox(height: 54)),
+                              ]),
+                      ),
+                    ),
                   ),
                 ),
                 // Content fades out above the bottom bar (.fade).
@@ -229,28 +250,58 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               padding: const EdgeInsets.fromLTRB(14, 8, 24, 32),
               child: Row(children: [
                 for (final (i, s) in [l.year, l.month, l.week, l.day].indexed)
-                  InkWell(
-                    onTap: () => _tab(i),
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(spacing: 6, children: [
-                        if (i == tab) Container(width: 5, height: 5, decoration: BoxDecoration(color: t.display, shape: BoxShape.circle)),
-                        Lbl(s, color: i == tab ? t.display : t.secondary),
-                      ]),
+                  Press(
+                    child: InkWell(
+                      onTap: () => _tab(i),
+                      child: Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(children: [
+                          // The dot grows in front of the chosen tab and the label glides aside for it.
+                          AnimatedContainer(
+                            duration: Motion.off(context) ? Duration.zero : Motion.base,
+                            curve: Motion.ease,
+                            width: i == tab ? 11 : 0,
+                            alignment: Alignment.centerLeft,
+                            clipBehavior: Clip.hardEdge,
+                            decoration: const BoxDecoration(),
+                            child: AnimatedScale(
+                              scale: i == tab ? 1 : 0,
+                              duration: Motion.off(context) ? Duration.zero : Motion.base,
+                              curve: Motion.spring,
+                              child: Container(width: 5, height: 5, decoration: BoxDecoration(color: t.display, shape: BoxShape.circle)),
+                            ),
+                          ),
+                          AnimatedDefaultTextStyle(
+                            duration: Motion.off(context) ? Duration.zero : Motion.fast,
+                            style: T.labelSm(i == tab ? t.display : t.secondary),
+                            child: Text(s.toUpperCase(), overflow: TextOverflow.ellipsis),
+                          ),
+                        ]),
+                      ),
                     ),
                   ),
                 const Spacer(),
-                if (store.writable.isNotEmpty)
-                  Material(
-                    color: t.display,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EventEdit(store, day: focus))),
-                      child: SizedBox.square(dimension: 48, child: Icon(Icons.add, color: t.bg, semanticLabel: l.newEvent)),
-                    ),
-                  ),
+                AnimatedSwitcher(
+                  duration: Motion.off(context) ? Duration.zero : Motion.slow,
+                  switchInCurve: Motion.spring,
+                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                  child: store.writable.isEmpty
+                      ? const SizedBox(key: ValueKey('none'), width: 48, height: 48)
+                      : Press(
+                          key: const ValueKey('add'),
+                          scale: .88,
+                          child: Material(
+                            color: t.display,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EventEdit(store, day: focus))),
+                              child: SizedBox.square(dimension: 48, child: Icon(Icons.add, color: t.bg, semanticLabel: l.newEvent)),
+                            ),
+                          ),
+                        ),
+                ),
               ]),
             ),
           ]),
@@ -276,7 +327,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     };
     return (
       ListBar(left, dayCounts(c, focus, slots, now)),
-      evs == null ? const [_Loading()] : evs.isEmpty ? [_empty(c)] : dayRows(c, store, focus, evs, slots, now),
+      evs == null
+          ? const [_Loading()]
+          : [
+              // Rows of the picked day come in one after another, again whenever another day is picked.
+              for (final (i, w) in (evs.isEmpty ? [_empty(c)] : dayRows(c, store, focus, evs, slots, now)).indexed)
+                Appear(key: ValueKey('$focus/$i'), index: i, child: w),
+            ],
     );
   }
 
@@ -289,6 +346,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final (bar, rows) = _list(c, now);
     final fixed = <Widget>[
       Hero2(
+        roll: _dir,
         big: '${m.month}',
         title: DateFormat.LLLL(loc(c)).format(m),
         caption: '${m.year}',
@@ -369,6 +427,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return [
       SliverToBoxAdapter(
         child: Hero2(
+          roll: _dir,
           big: '$week',
           title: l.weekN(week),
           caption: '${f.format(first)}–${f.format(lastDay)}',
@@ -377,7 +436,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ),
       SliverPersistentHeader(pinned: true, delegate: _Pinned(76, WeekDays(days: days, hol: hol, sel: focus, onTap: _pick))),
       SliverToBoxAdapter(
-        child: WeekGrid(days: days, slots: slots, hol: hol, hours: hourRange(slots.expand((s) => s)), sel: focus, onTap: _pick),
+        child: Appear(
+          dy: 18,
+          child: WeekGrid(days: days, slots: slots, hol: hol, hours: hourRange(slots.expand((s) => s)), sel: focus, onTap: _pick),
+        ),
       ),
       const SliverToBoxAdapter(child: SizedBox(height: 14)),
       SliverPersistentHeader(pinned: true, delegate: _Pinned(41, bar)),
@@ -400,6 +462,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return [
       SliverToBoxAdapter(
         child: Hero2(
+          roll: _dir,
           big: '${focus.day}',
           title: DateFormat.EEEE(loc(c)).format(focus),
           caption: DateFormat('LLLL y', loc(c)).format(focus),
@@ -462,9 +525,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final cells = [for (var i = 0; i < Look.col(first.weekday); i++) null, for (var d = 1; d <= len; d++) DateTime(y, m, d)];
       Widget dot(DateTime? d) {
         if (d == null) return const SizedBox(height: 8);
-        if (d == today) {
-          return Container(width: 8, height: 8, decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle));
-        }
+        if (d == today) return Pulse(color: t.accent);
         final evs = store.on(d) ?? const [];
         if (evs.any(_holiday)) {
           return Container(
@@ -481,21 +542,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         );
       }
 
-      return InkWell(
-        onTap: () => go(first, 1),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [
+      // Months light up one after another.
+      return Appear(
+        index: m - 1,
+        dy: 10,
+        child: Press(
+          scale: .96,
+          child: InkWell(
+            onTap: () => go(first, 1),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [
           Lbl(DateFormat.LLL(loc(c)).format(first).replaceAll('.', ''),
               color: today.year == y && today.month == m ? t.display : t.secondary),
           for (var r = 0; r < cells.length; r += 7)
             Row(children: [
               for (var i = r; i < r + 7; i++) Expanded(child: Center(child: dot(i < cells.length ? cells[i] : null))),
             ]),
-        ]),
+            ]),
+          ),
+        ),
       );
     }
 
     return [
-      SliverToBoxAdapter(child: Hero2(big: '$y', caption: l.year, onMove: (d) => go(DateTime(y + d), 0))),
+      SliverToBoxAdapter(child: Hero2(roll: _dir, big: '$y', caption: l.year, onMove: (d) => go(DateTime(y + d), 0))),
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         sliver: SliverList.list(children: [
@@ -521,7 +590,7 @@ class _Loading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(16),
         child: Center(
-          child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 1.5, color: Tok.of(context).secondary)),
+          child: DotLoader(color: Tok.of(context).secondary),
         ),
       );
 }

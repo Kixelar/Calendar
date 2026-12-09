@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'l10n/app_localizations.dart';
+import 'motion.dart';
 import 'notify.dart';
 import 'screens/home.dart';
 import 'screens/lock.dart';
@@ -71,11 +72,20 @@ class App extends StatelessWidget {
         darkTheme: buildTheme(Brightness.dark),
         builder: (context, child) => Lock(store, child: child!),
         themeMode: !store.ready ? ThemeMode.system : switch (store.theme) { 'dark' => ThemeMode.dark, 'light' => ThemeMode.light, _ => ThemeMode.system },
-        home: !store.ready
-            ? const Scaffold()
-            : store.onboarded
-                ? Home(store)
-                : Language(store),
+        // Start, onboarding and the calendar cross-fade into each other.
+        home: Builder(
+          builder: (c) => AnimatedSwitcher(
+            duration: Motion.off(c) ? Duration.zero : Motion.slow,
+            switchInCurve: Motion.ease,
+            transitionBuilder: (w, a) =>
+                FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(a), child: w)),
+            child: !store.ready
+                ? const Scaffold(key: ValueKey('start'))
+                : store.onboarded
+                    ? Home(store, key: const ValueKey('home'))
+                    : Language(store, key: const ValueKey('welcome')),
+          ),
+        ),
       );
       });
 }

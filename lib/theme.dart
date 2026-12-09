@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
 import 'view.dart';
 
 /// Design tokens copied from the mockup (docs/design/mockup.html, "Nothing-inspired" tokens).
@@ -51,5 +52,13 @@ ThemeData buildTheme(Brightness b) {
     fontFamilyFallback: _fallback[_sans],
     textTheme: TextTheme(bodyMedium: T.body(t.primary)),
     splashFactory: NoSplash.splashFactory,
+    // Every pushed screen uses the app's own transition (motion.dart).
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: DotPageTransitions(),
+      TargetPlatform.iOS: DotPageTransitions(),
+      TargetPlatform.windows: DotPageTransitions(),
+      TargetPlatform.linux: DotPageTransitions(),
+      TargetPlatform.macOS: DotPageTransitions(),
+    }),
   );
 }
